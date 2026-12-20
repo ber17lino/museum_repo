@@ -1,0 +1,21 @@
+FROM golang:1.26-alpine AS builder
+
+WORKDIR /app
+
+COPY go.mod go.sum ./
+RUN go mod download
+
+COPY . .
+RUN go build -o /movement-service ./cmd/movement
+
+FROM alpine:latest
+
+WORKDIR /app
+
+COPY --from=builder /movement-service /app/movement-service
+COPY config.docker.yaml /app/config.docker.yaml
+COPY internal/pb/swagger /app/internal/pb/swagger
+
+EXPOSE 50052 8082
+
+CMD ["/app/movement-service"]

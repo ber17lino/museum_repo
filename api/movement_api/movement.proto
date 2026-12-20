@@ -1,0 +1,115 @@
+syntax = "proto3";
+
+package movement.service.v1;
+option go_package = "museum/internal/pb/movement_api";
+
+import "google/api/annotations.proto";
+
+service MovementService {
+    rpc CreateStorage (CreateStorageRequest) returns (CreateStorageResponse) {
+        option (google.api.http) = {
+            post: "/storages"
+            body: "*"
+        };
+    }
+
+    rpc UpdateStorage (UpdateStorageRequest) returns (UpdateStorageResponse) {
+        option (google.api.http) = {
+            post: "/storages/update"
+            body: "*"
+        };
+    }
+
+    rpc GetStorages (GetStoragesRequest) returns (GetStoragesResponse) {
+        option (google.api.http) = {
+            get: "/storages"
+        };
+    }
+
+    rpc CreateMovement (CreateMovementRequest) returns (CreateMovementResponse) {
+        option (google.api.http) = {
+            post: "/movements"
+            body: "*"
+        };
+    }
+
+    rpc GetMovementsByItem (GetMovementsByItemRequest) returns (GetMovementsByItemResponse) {
+        option (google.api.http) = {
+            get: "/movements/by-item"
+        };
+    }
+
+    rpc GetMovements (GetMovementsRequest) returns (GetMovementsResponse) {
+        option (google.api.http) = {
+            get: "/movements"
+        };
+    }
+}
+
+message StorageInfo {
+    uint64 id = 1;
+    string name = 2;
+    string description = 3;
+}
+
+message CreateStorageRequest {
+    string name = 1;
+    string description = 2;
+}
+
+message CreateStorageResponse {
+    StorageInfo storage = 1;
+}
+
+message UpdateStorageRequest {
+    uint64 id = 1;
+    string name = 2;
+    string description = 3;
+}
+
+message UpdateStorageResponse {
+    StorageInfo storage = 1;
+}
+
+message GetStoragesRequest {
+}
+
+message GetStoragesResponse {
+    repeated StorageInfo storages = 1;
+}
+
+message MovementInfo {
+    uint64 id = 1;
+    uint64 item_id = 2;
+    uint64 from_storage_id = 3;
+    uint64 to_storage_id = 4;
+    string moved_at = 5;
+    string reason = 6;
+}
+
+message CreateMovementRequest {
+    uint64 item_id = 1;
+    uint64 from_storage_id = 2;
+    uint64 to_storage_id = 3;
+    string moved_at = 4;
+    string reason = 5;
+}
+
+message CreateMovementResponse {
+    MovementInfo movement = 1;
+}
+
+message GetMovementsByItemRequest {
+    uint64 item_id = 1;
+}
+
+message GetMovementsByItemResponse {
+    repeated MovementInfo movements = 1;
+}
+
+message GetMovementsRequest {
+}
+
+message GetMovementsResponse {
+    repeated MovementInfo movements = 1;
+}

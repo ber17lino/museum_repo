@@ -1,0 +1,68 @@
+syntax = "proto3";
+
+package catalog.service.v1;
+option go_package = "museum/internal/pb/catalog_api";
+
+import "models/item_model.proto";
+import "google/api/annotations.proto";
+
+service CatalogService {
+    rpc GetItemsByIDs (GetItemsByIDsRequest) returns (GetItemsByIDsResponse) {
+        option (google.api.http) = {
+            post: "/items/get-by-ids"
+            body: "*"
+        };
+    }
+
+    rpc ListItems (ListItemsRequest) returns (ListItemsResponse) {
+        option (google.api.http) = {
+            get: "/items"
+        };
+    }
+
+    rpc UpsertItems (UpsertItemsRequest) returns (UpsertItemsResponse) {
+        option (google.api.http) = {
+            post: "/items/upsert"
+            body: "*"
+        };
+    }
+
+    rpc ArchiveItem (ArchiveItemRequest) returns (ArchiveItemResponse) {
+        option (google.api.http) = {
+            post: "/items/archive"
+            body: "*"
+        };
+    }
+}
+
+message GetItemsByIDsRequest {
+    repeated uint64 ids = 1;
+}
+
+message GetItemsByIDsResponse {
+    repeated museum.models.v1.MuseumItem items = 1;
+}
+
+message ListItemsRequest {
+    string query = 1;
+    uint64 storage_id = 2;
+    bool archived = 3;
+}
+
+message ListItemsResponse {
+    repeated museum.models.v1.MuseumItem items = 1;
+}
+
+message UpsertItemsRequest {
+    repeated museum.models.v1.MuseumItemUpsert items = 1;
+}
+
+message UpsertItemsResponse {
+}
+
+message ArchiveItemRequest {
+    uint64 id = 1;
+}
+
+message ArchiveItemResponse {
+}

@@ -1,0 +1,157 @@
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - museum-net
+
+  postgres-catalog:
+    image: postgres:15-alpine
+    container_name: postgres-catalog
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: admin
+      POSTGRES_DB: catalog_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_catalog_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin -d catalog_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - museum-net
+
+  postgres-movement:
+    image: postgres:15-alpine
+    container_name: postgres-movement
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: admin
+      POSTGRES_DB: movement_db
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_movement_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin -d movement_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - museum-net
+
+  kafka:
+    image: apache/kafka:latest
+    container_name: kafka
+    environment:
+      - CLUSTER_ID=5L6g3nShT-eMCtK--X86sw
+      - KAFKA_NODE_ID=1
+      - KAFKA_PROCESS_ROLES=broker,controller
+      - KAFKA_LISTENERS=PLAINTEXT_HOST://:9092,PLAINTEXT_DOCKER://:9094,CONTROLLER://:9093
+      - KAFKA_ADVERTISED_LISTENERS=PLAINTEXT_HOST://localhost:9092,PLAINTEXT_DOCKER://kafka:9094
+      - KAFKA_CONTROLLER_LISTENER_NAMES=CONTROLLER
+      - KAFKA_LISTENER_SECURITY_PROTOCOL_MAP=CONTROLLER:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT,PLAINTEXT_DOCKER:PLAINTEXT
+      - KAFKA_CONTROLLER_QUORUM_VOTERS=1@kafka:9093
+      - KAFKA_INTER_BROKER_LISTENER_NAME=PLAINTEXT_DOCKER
+      - KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR=1
+      - KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS=0
+      - KAFKA_LOG_DIRS=/tmp/kraft-combined-logs
+    ports:
+      - "9092:9092"
+      - "9094:9094"
+    networks:
+      - museum-net
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: kafka-ui
+    depends_on:
+      - kafka
+    ports:
+      - "8081:8080"
+    environment:
+      - KAFKA_CLUSTERS_0_BOOTSTRAP_SERVERS=kafka:9094
+      - KAFKA_CLUSTERS_0_NAME=kraft
+      - KAFKA_UI_AUTH_ENABLED=false
+    networks:
+      - museum-net
+
+  catalog-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.catalog
+    container_name: catalog-service
+    depends_on:
+      postgres-catalog:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+    environment:
+      configPath: /app/config.docker.yaml
+      swaggerPath: /app/internal/pb/swagger/catalog_api/catalog.swagger.json
+    ports:
+      - "50051:50051"
+      - "8080:8080"
+    networks:
+      - museum-net
+
+  movement-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.movement
+    container_name: movement-service
+    depends_on:
+      postgres-movement:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+      catalog-service:
+        condition: service_started
+    environment:
+      configPath: /app/config.docker.yaml
+      swaggerPath: /app/internal/pb/swagger/movement_api/movement.swagger.json
+    ports:
+      - "50052:50052"
+      - "8082:8082"
+    networks:
+      - museum-net
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: museum-frontend
+    depends_on:
+      - catalog-service
+      - movement-service
+    ports:
+      - "3000:80"
+    networks:
+      - museum-net
+
+volumes:
+  redis_data:
+  postgres_catalog_data:
+  postgres_movement_data:
+
+networks:
+  museum-net:
+    name: museum-net
+    driver: bridge
